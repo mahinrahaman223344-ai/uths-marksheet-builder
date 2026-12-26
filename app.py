@@ -490,7 +490,7 @@ class MarksheetApp(tk.Tk):
         if not junior:  # Class 9-10 allows at most 2
             self.FAIL_TOLERANCE_OPTIONS = dict(list(self.FAIL_TOLERANCE_OPTIONS.items())[:3])
         self.fail_tolerance_var = tk.StringVar(value="4 Subject Fail" if junior else "2 Subject Fail")
-        card = _card(body, "কয়টা বিষয় পর্যন্ত Fail করলে GPA-র ঘরে মোট নম্বর বসবে? (Letter Grade F)",
+        card = _card(body, "কয়টা বিষয় পর্যন্ত Fail করলে GPA-র ঘরে মোট নম্বর বসবে? ",
                      "info")
         ttk.Combobox(card, textvariable=self.fail_tolerance_var,
                      values=list(self.FAIL_TOLERANCE_OPTIONS),
