@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tkinter as tk
+from tkinter import messagebox
 import urllib.request
 
 from version import VERSION
@@ -22,6 +23,15 @@ def _open(url, timeout):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+def _log(text):
+    try:
+        with open(os.path.join(os.path.dirname(sys.executable), "update_log.txt"),
+                  "a", encoding="utf-8") as f:
+            f.write(f"version {VERSION}: {text}\n")
+    except OSError:
+        pass
+
+
 def check_for_update():
     if not getattr(sys, "frozen", False):  # PyCharm থেকে চালালে কিছু করবে না
         return
@@ -37,6 +47,7 @@ def check_for_update():
         with _open(API, 5) as r:
             release = json.load(r)
         if _number(release["tag_name"]) <= _number(VERSION):
+            _log(f"নতুন কিছু নেই ({release['tag_name']})")
             return
         asset = next(a for a in release["assets"] if a["name"].endswith(".exe"))
 
@@ -67,9 +78,15 @@ def check_for_update():
             raise
         env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
         subprocess.Popen([exe], env=env)
-    except Exception:
-        # internet না থাকলে বা সমস্যা হলে পুরোনো app-ই চলবে
+    except Exception as e:
+        # সমস্যা হলে কারণ দেখাবে, তারপর পুরোনো app-ই চলবে
+        _log(repr(e))
         if window is not None:
             window.destroy()
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showwarning("Update হয়নি", f"Version {VERSION}\n{e!r}")
+        root.destroy()
         return
+    _log("update হয়েছে")
     sys.exit(0)
