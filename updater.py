@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import time
 import tkinter as tk
 from tkinter import messagebox
 import urllib.error
@@ -24,13 +25,16 @@ def _open(url, timeout):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
-def _log(text):
-    try:
-        with open(os.path.join(os.path.dirname(sys.executable), "update_log.txt"),
-                  "a", encoding="utf-8") as f:
-            f.write(f"version {VERSION}: {text}\n")
-    except OSError:
-        pass
+def _remove_old(old):
+    # update-এর ঠিক পরে পুরোনো app বন্ধ হতে একটু সময় লাগে, তাই কয়েকবার চেষ্টা
+    for _ in range(20):
+        try:
+            os.remove(old)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(0.5)
 
 
 def check_for_update():
@@ -39,16 +43,16 @@ def check_for_update():
     exe = sys.executable
     new, old = exe + ".new", exe + ".old"
     window = None
+    _remove_old(old)
+    log = os.path.join(os.path.dirname(exe), "update_log.txt")
     try:
-        if os.path.exists(old):
-            os.remove(old)
+        os.remove(log)  # আগের version-এর রেখে যাওয়া file
     except OSError:
         pass
     try:
         with _open(BASE + "/latest", 5) as r:
             tag = r.geturl().rsplit("/", 1)[-1]  # যেমন v1.0.4
         if _number(tag) <= _number(VERSION):
-            _log(f"নতুন কিছু নেই ({tag})")
             return
 
         window = tk.Tk()
@@ -78,7 +82,6 @@ def check_for_update():
         subprocess.Popen([exe], env=env)
     except Exception as e:
         # সমস্যা হলে কারণ দেখাবে, তারপর পুরোনো app-ই চলবে
-        _log(repr(e))
         if window is not None:
             window.destroy()
         offline = (isinstance(e, urllib.error.URLError)
@@ -90,5 +93,4 @@ def check_for_update():
         messagebox.showwarning("Update হয়নি", f"Version {VERSION}\n{e!r}")
         root.destroy()
         return
-    _log("update হয়েছে")
     sys.exit(0)
