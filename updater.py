@@ -1,17 +1,18 @@
 """GitHub Releases থেকে নতুন .exe নামিয়ে app নিজেকে update করে।"""
-import hashlib
-import json
 import os
 import subprocess
 import sys
 import tkinter as tk
 from tkinter import messagebox
+import urllib.error
 import urllib.request
 
 from version import VERSION
 
 REPO = "mahinrahaman223344-ai/uths-marksheet-builder"
-API = f"https://api.github.com/repos/{REPO}/releases/latest"
+# GitHub API-তে ঘণ্টায় সীমিত request, তাই সাধারণ release link ব্যবহার করা হয়
+BASE = f"https://github.com/{REPO}/releases"
+EXE_NAME = "UTHS_Marksheet_Builder.exe"
 
 
 def _number(tag):
@@ -44,12 +45,11 @@ def check_for_update():
     except OSError:
         pass
     try:
-        with _open(API, 5) as r:
-            release = json.load(r)
-        if _number(release["tag_name"]) <= _number(VERSION):
-            _log(f"নতুন কিছু নেই ({release['tag_name']})")
+        with _open(BASE + "/latest", 5) as r:
+            tag = r.geturl().rsplit("/", 1)[-1]  # যেমন v1.0.4
+        if _number(tag) <= _number(VERSION):
+            _log(f"নতুন কিছু নেই ({tag})")
             return
-        asset = next(a for a in release["assets"] if a["name"].endswith(".exe"))
 
         window = tk.Tk()
         window.title("Update")
@@ -57,17 +57,15 @@ def check_for_update():
                  padx=30, pady=25).pack()
         window.update()
 
-        digest = hashlib.sha256()
         size = 0
-        with _open(asset["browser_download_url"], 30) as r, open(new, "wb") as f:
+        url = f"{BASE}/download/{tag}/{EXE_NAME}"
+        with _open(url, 30) as r, open(new, "wb") as f:
+            total = int(r.headers["Content-Length"])
             while chunk := r.read(262144):
                 f.write(chunk)
-                digest.update(chunk)
                 size += len(chunk)
                 window.update()
-        expected = asset.get("digest")
-        if size != asset["size"] or (
-                expected and expected != "sha256:" + digest.hexdigest()):
+        if size != total:
             raise ValueError("download অসম্পূর্ণ")
 
         os.replace(exe, old)
@@ -83,6 +81,10 @@ def check_for_update():
         _log(repr(e))
         if window is not None:
             window.destroy()
+        offline = (isinstance(e, urllib.error.URLError)
+                   and not isinstance(e, urllib.error.HTTPError))
+        if offline:  # internet না থাকলে চুপচাপ পুরোনো app চলবে
+            return
         root = tk.Tk()
         root.withdraw()
         messagebox.showwarning("Update হয়নি", f"Version {VERSION}\n{e!r}")
