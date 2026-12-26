@@ -1,0 +1,34 @@
+name: Build exe
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.py", "requirements.txt", "app_icon*", ".github/workflows/build.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Set version
+        run: Set-Content version.py 'VERSION = "1.0.${{ github.run_number }}"'
+      - name: Check code
+        run: python -c "import app"
+      - name: Build
+        run: >
+          pyinstaller --onefile --windowed --name UTHS_Marksheet_Builder
+          --icon app_icon.ico
+          --add-data "app_icon.ico;."
+          --add-data "app_icon_256.png;."
+          app.py
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.0.${{ github.run_number }} dist/UTHS_Marksheet_Builder.exe --title "Version 1.0.${{ github.run_number }}" --notes "Auto build" --latest
